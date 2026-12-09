@@ -28,11 +28,12 @@
     <None Remove="tests/**;tools/**;node_modules/**;storage/**" />
   </ItemGroup>
 
-  <!-- shared/ is served from outside wwwroot (Program.cs) and read at run time: copy it next to the published app -->
+  <!-- shared/ is served from outside wwwroot (Program.cs) and read at run time, and the Code tab reads the source files
+       the manifest lists (tools/Check verifies they are all here): copy them next to the published app -->
   <ItemGroup>
     <None Include="shared/**" CopyToPublishDirectory="PreserveNewest" />
     <None Include="surveyjs-integration.json" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="Endpoints/**/*.cs;Pages/Examples/*.cs;Relay/*.cs" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Endpoints/**/*.cs;Pages/Examples/*.cs;Relay/*.cs;Integration/FilterTree.cs" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -103,6 +103,24 @@ foreach (var step in manifest["steps"]!.AsArray())
     if ((string?)step["status"] is not ("done" or "not-in-repo")) errors.Add($"{slug}: unknown status {step["status"]}");
 }
 
+// ---- the files the Code tab reads at run time (client, definition*, server*) are copied next to the published app:
+// `dotnet run` reads them from the source tree, so only the Docker image fails without them (a 500 on the step page)
+var published = Regex.Matches(project, "<None\\s+Include=\"([^\"]+)\"\\s+CopyToPublishDirectory=")
+    .SelectMany(m => m.Groups[1].Value.Split(';'))
+    .Select(glob => new Regex("^" + Regex.Escape(glob).Replace(@"\*\*/", "(.*/)?").Replace(@"\*\*", ".*").Replace(@"\*", "[^/]*") + "$"))
+    .ToList();
+foreach (var step in manifest["steps"]!.AsArray())
+{
+    foreach (var (key, path) in step!["files"]!.AsObject())
+    {
+        if (key is "client" || key.StartsWith("definition", StringComparison.Ordinal) || key.StartsWith("server", StringComparison.Ordinal))
+        {
+            if (!published.Any(glob => glob.IsMatch((string)path!)))
+                errors.Add($"{step["slug"]}: {key} file {path} isn't copied to the publish output: add it to a CopyToPublishDirectory item in surveyjs-aspnet-core.csproj");
+        }
+    }
+}
+
 // ---- regions: markers balanced, each region once, short, listed, and in its example's client or server files
 var foundIn = new Dictionary<string, List<string>>();
 foreach (var path in regionSources.SelectMany(Files).Where(p => p.EndsWith(".cs") || p.EndsWith(".js")))
