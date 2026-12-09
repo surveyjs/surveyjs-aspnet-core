@@ -11,12 +11,11 @@ public static class ServerPdf
     public static IEndpointRouteBuilder MapServerPdf(this IEndpointRouteBuilder app)
     {
         #region sjs:server-pdf.server
-        // GET /api/claims/{id}/pdf — ask the SurveyJS service for the filled form and pass the PDF through
         app.MapGet("/api/claims/{id:long}/pdf", async (long id, SurveyDb db, SurveyJsService service, IWebHostEnvironment env, HttpResponse response) =>
         {
             var claim = await db.Responses.SingleOrDefaultAsync(r => r.FormId == "claim" && r.Id == id);
             if (claim is null) return Results.Json(new { error = "Unknown claim" }, statusCode: 404);
-            // Use the schema version recorded with the response
+            // Use the schema version recorded with the response when available
             if (claim.DefinitionVersion is not (null or "v1" or "v2"))
                 return Results.Json(new { error = "The schema version for this claim is unavailable" }, statusCode: 409);
             var definition = claim.DefinitionVersion is null

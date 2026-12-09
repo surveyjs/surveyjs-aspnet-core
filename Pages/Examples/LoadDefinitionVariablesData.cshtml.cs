@@ -24,12 +24,12 @@ public class LoadDefinitionVariablesDataModel(IWebHostEnvironment env) : Example
     }
 
     #region sjs:load-definition-variables-data.embed
-    // Option A: Embed the schema and user variables in the HTML response
     private void Embed()
     {
         var path = Path.Combine(env.ContentRootPath, "shared", "definitions", "load-definition-variables-data.json");
+        // Use @Json.Serialize() in the Razor page to embed the schema and variables
         Definition = JsonNode.Parse(System.IO.File.ReadAllText(path));
         Variables = new { user = new { name = User.Identity?.Name, plan = User.FindFirstValue("plan") } };
-    }   // The page writes both with @Json.Serialize(), which escapes them for an inline script
+    }
     #endregion
 }

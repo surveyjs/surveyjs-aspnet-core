@@ -20,7 +20,7 @@ Serializer.addProperty("question", { name: "dbColumn", category: "data" });
 
 // #region sjs:creator-load-save.client
 const creator = new SurveyCreator({ showTranslationTab: true });
-// Queue writes so an older request cannot overwrite newer edits
+// Queue schema saves so that edits reach the server in order
 const saver = createSchemaSaver(() => creator.JSON, async json => {
   const response = await fetch(`/api/forms/${formId}`, {
     method: "PUT",
@@ -33,7 +33,7 @@ const saver = createSchemaSaver(() => creator.JSON, async json => {
 creator.saveSurveyFunc = (saveNo, callback) => {
   saver.save().then(saved => {
     callback(saveNo, saved);
-    // Creator says "not saved" in the callback; show the server's reason after it
+    // Show the server's error after Creator reports the failed save
     if (!saved) creator.notify(saver.error, "error");
   });
 };
@@ -57,7 +57,7 @@ function updateSaveState({ state, error }) {
 }
 
 // #region sjs:creator-load-save.load
-// Render only after the backend returns a valid form schema
+// Load the saved schema before enabling autosave
 async function loadDefinition() {
   setBusy(true);
   retryLoad.hidden = true;

@@ -1,9 +1,9 @@
-// dotnet run --project tools/Check -- [--complete]: does this repo still match the integration docs (server-integration-v4)?
+// dotnet run --project tools/Check -- [--complete]: does this repo still match the integration docs (server-integration-v5)?
 //
 // The manifest's files and regions, the region rules (no nesting, short, no plumbing in server regions), shared/ against
 // its SHA256SUMS, the SurveyJS pins against shared/surveyjs-version.json, the service revision against docker-compose.yml,
 // the project's package references, the dotnet-ef pin, no *Raw SQL, and the README's docs links. With --complete (CI, the
-// end of a run) all 18 examples must be in the manifest. Exit code 1 on any finding.
+// end of a run) all 21 examples must be in the manifest. Exit code 1 on any finding.
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -16,12 +16,15 @@ var errors = new List<string>();
 string[] steps =
 [
     "save-response", "load-definition-variables-data", "resume-progress", "store-files", "choices-from-web", "async-functions",
-    "relational-storage", "fill-together", "dashboard", "creator-load-save", "creator-uploads", "ai-translation", "variable-presets",
+    "relational-storage", "fill-together", "records-load", "records-query", "records-edit", "dashboard", "creator-load-save", "creator-uploads", "ai-translation", "variable-presets",
     "edit-together", "validate-response", "lint-definition", "server-pdf", "extract-from-paper",
 ];
-string[] regionSources = ["Endpoints", "Relay", "Pages/Examples", "shared/client"];
+string[] regionSources = ["Endpoints", "Relay", "Integration", "Pages/Examples", "shared/client"];
 string[] relayFiles = ["Endpoints/FillTogether.cs", "Endpoints/EditTogether.cs"];
 const int maxRegionLines = 24, maxRelayRegionLines = 60;
+// The filter tree translator keeps every operator in one place
+const string filterFile = "Integration/FilterTree.cs";
+const int maxFilterRegionLines = 59;
 const string docs = "https://surveyjs.io/documentation/backend-integration-aspnet-core";
 // This platform's plumbing: a server region calls Integration/ or Data/ for these instead of showing them
 string[] plumbing = ["SqliteConnection", "ExecuteSql", "JsonSerializerOptions", "HttpRequestException", "TaskCanceledException", "CultureInfo"];
@@ -32,7 +35,7 @@ string[] packages = ["Microsoft.EntityFrameworkCore.Sqlite", "Microsoft.EntityFr
 
 // ---- shared/: CONTRACT, UPSTREAM and the hashes (shared/ is a copy: fixes go to surveyjs-php-laravel)
 var contract = ReadOrEmpty("shared/CONTRACT").Trim();
-if (contract != "server-integration-v4") errors.Add($"shared/CONTRACT must read server-integration-v4, found \"{contract}\"");
+if (contract != "server-integration-v5") errors.Add($"shared/CONTRACT must read server-integration-v5, found \"{contract}\"");
 var upstream = ReadOrEmpty("shared/UPSTREAM").Trim();
 if (!Regex.IsMatch(upstream, "^surveyjs/surveyjs-php-laravel@[0-9a-f]{7,40}$"))
     errors.Add($"shared/UPSTREAM must name the copied commit (surveyjs/surveyjs-php-laravel@<sha>), found \"{upstream}\"");
@@ -50,6 +53,8 @@ foreach (var path in actual.Keys.Where(p => !expected.ContainsKey(p))) errors.Ad
 // ---- versions: the manifest, shared/surveyjs-version.json, the NuGet references and package.json pin the same SurveyJS
 var manifest = JsonNode.Parse(Read("surveyjs-integration.json"))!.AsObject();
 var version = (string)JsonNode.Parse(Read("shared/surveyjs-version.json"))!["version"]!;
+if ((string?)manifest["contract"] != contract)
+    errors.Add($"contract in the manifest is {manifest["contract"]}, shared/CONTRACT says {contract}");
 if ((string?)manifest["surveyjsVersion"] != version)
     errors.Add($"surveyjsVersion in the manifest is {manifest["surveyjsVersion"]}, shared/surveyjs-version.json says {version}");
 var project = Read("surveyjs-aspnet-core.csproj");
@@ -123,9 +128,9 @@ foreach (var path in regionSources.SelectMany(Files).Where(p => p.EndsWith(".cs"
         foundIn.TryAdd(region.Id, []);
         foundIn[region.Id].Add(path);
         var count = region.End - region.Start + 1;
-        var limit = relayFiles.Contains(path) ? maxRelayRegionLines : maxRegionLines;
+        var limit = relayFiles.Contains(path) ? maxRelayRegionLines : path == filterFile ? maxFilterRegionLines : maxRegionLines;
         if (count > limit) errors.Add($"Region sjs:{region.Id} in {path} has {count} lines (at most {limit})");
-        if (path.EndsWith(".cs"))
+        if (path.EndsWith(".cs") && !path.StartsWith("Integration/"))
         {
             foreach (var token in plumbing.Where(region.Code.Contains))
                 errors.Add($"Region sjs:{region.Id} in {path} shows {token}: move it into Integration/ or Data/");

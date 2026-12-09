@@ -64,6 +64,8 @@ public static partial class DemoStored
                     .Select(r => new { postcode_prefix = r.PostcodePrefix, price = r.Price }).ToListAsync()),
             },
             "relational-storage" => await ClaimsAsync(),
+            "records-load" or "records-query" => new() { ["orders"] = $"{await db.Orders.CountAsync()} rows" },
+            "records-edit" => await ChangedOrdersAsync(),
             "fill-together" => new() { ["relay room"] = RelaySnapshot("fill"), ["responses"] = await ResponsesAsync("job-sheet", limit: 3) },
             "dashboard" => new() { ["responses"] = await db.Responses.CountAsync(r => r.FormId == "feedback") },
             "creator-load-save" => new() { ["forms"] = await FormAsync(Key("support")) },
@@ -151,6 +153,35 @@ public static partial class DemoStored
             var path = RoomKey.SnapshotPath(options.DataDir, RoomKey.For(storage, room), relay);
             return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) : "No room data";
         }
+
+        /// <summary>records-edit: the orders that differ from shared/seed/orders.json, which Start over puts back.</summary>
+        private async Task<JsonObject> ChangedOrdersAsync()
+        {
+            var seed = SurveyDbSetup.Seeder().SeedOrders().Select(o => o!.AsObject()).ToDictionary(o => (long)o["id"]!);
+            var rows = Array(await db.Orders.AsNoTracking().OrderBy(o => o.Id).ToListAsync()).Select(r => r!.AsObject()).ToList();
+            var changed = rows.Where(r => seed.ContainsKey((long)r["id"]!)).Select(row =>
+            {
+                var original = seed[(long)row["id"]!];
+                var fields = row.Where(p => !Same(p.Value, original[p.Key])).Select(p => (JsonNode)p.Key).ToArray();
+                var result = new JsonObject { ["changed"] = new JsonArray(fields) };
+                foreach (var (key, value) in row) result[key] = value?.DeepClone();
+                return result;
+            }).Where(r => r["changed"]!.AsArray().Count > 0).ToArray();
+            var ids = rows.Select(r => (long)r["id"]!).ToHashSet();
+            return new JsonObject
+            {
+                ["orders"] = $"{rows.Count} rows",
+                ["added"] = new JsonArray(rows.Where(r => !seed.ContainsKey((long)r["id"]!)).Select(r => (JsonNode)r.DeepClone()).ToArray()),
+                ["changed"] = new JsonArray(changed),
+                ["removed"] = new JsonArray(seed.Keys.Where(id => !ids.Contains(id)).Select(id => (JsonNode)id).ToArray()),
+            };
+        }
+
+        /// <summary>A stored value as the seed has it: 649 and 649.0 are the same amount.</summary>
+        private static bool Same(JsonNode? a, JsonNode? b) =>
+            a?.GetValueKind() == System.Text.Json.JsonValueKind.Number && b?.GetValueKind() == System.Text.Json.JsonValueKind.Number
+                ? (double)a == (double)b
+                : JsonNode.DeepEquals(a, b);
 
         private async Task<JsonObject> RowCountsAsync() => new()
         {

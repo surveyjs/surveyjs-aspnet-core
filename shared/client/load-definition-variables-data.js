@@ -6,17 +6,18 @@ import { Model } from "survey-core";
 
 async function createSurvey(recordId) {
   if (window.FORM_DEFINITION) {
-    // Option A: Use the schema and user variables embedded in the HTML response
+    // Use the schema and user variables embedded in the page
     const survey = new Model(window.FORM_DEFINITION);
     survey.setVariables(window.FORM_VARIABLES);
     return survey;
   }
-  // Option B: Load the definition, variables, and previous answers in one request
+  // Load the schema, user variables, and saved answers in one request
   const { definition, variables, data } =
     await fetch(`/api/forms/claim-request?record=${encodeURIComponent(recordId)}`).then(r => r.json());
   const survey = new Model(definition);
-  survey.setVariables(variables);   // Variables are available in expressions such as {user.name} and are excluded from survey.data
-  survey.data = data;               // Restore previously saved answers for editing
+  // Make user context available to expressions such as {user.name}
+  survey.setVariables(variables);
+  survey.data = data;
   return survey;
 }
 // #endregion

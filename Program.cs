@@ -115,6 +115,7 @@ foreach (var folder in new[] { "client", "definitions", "samples", "ui" })
 }
 
 app.UseMiddleware<DemoSandbox>();   // Demo only: the visitor's private copy of the data
+app.UseDemoFailWrite();             // Demo only: records-edit's "Fail the next write"
 app.UseAuthentication();
 app.UseRateLimiter();               // Demo only: the AI limit
 app.UseAuthorization();
@@ -123,6 +124,7 @@ app.MapStaticAssets();
 app.MapRazorPages();
 app.MapHealthChecks("/up");
 app.MapDemoStored();
+app.MapDemoOrders();                // Demo only: records-edit's Start over
 
 // The examples, one file each in Endpoints/, in the docs' order. The switches swap two handlers.
 // Run Forms
@@ -134,6 +136,11 @@ app.MapGroup("").AddEndpointFilter<DemoCacheHeader>().MapChoicesFromWeb();   // 
 app.MapAsyncFunctions();                    // GET /api/customers/exists, GET /api/shipping
 app.MapRelationalStorage();                 // POST /api/claims
 app.MapFillTogether();                      // WS /ws/rooms/{recordId}
+
+// Work with Records
+app.MapRecordsLoad();                       // GET /api/orders
+app.MapRecordsQuery();                      // POST /api/orders/query, POST /api/orders/count
+app.MapRecordsEdit();                       // POST /api/orders, PATCH|DELETE /api/orders/{id}
 
 // Analyze Results with Dashboard
 app.MapDashboard();                         // GET /api/responses

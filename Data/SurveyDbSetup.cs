@@ -54,6 +54,9 @@ public static class SurveyDbSetup
         return new SurveyDb(options.Options);
     }
 
+    /// <summary>The seed, on the app's shared/ folder: records-edit's Start over seeds the orders again with it.</summary>
+    public static Seeder Seeder() => new(sharedRoot);
+
     /// <summary>Create or update the tables and seed what is missing. Runs on start, before the app takes requests.</summary>
     public static async Task MigrateAsync(string databasePath)
     {

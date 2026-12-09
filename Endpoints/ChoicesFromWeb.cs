@@ -12,11 +12,10 @@ public static class ChoicesFromWeb
     public static IEndpointRouteBuilder MapChoicesFromWeb(this IEndpointRouteBuilder app)
     {
         #region sjs:choices-from-web.server
-        // GET /api/offices?region= — {region} from the form arrives as a query parameter
         app.MapGet("/api/offices", async (string? region, SurveyDb db) =>
             await db.Offices.Where(o => o.Region == (region ?? "")).OrderBy(o => o.Name).Select(o => new { o.Id, o.Name }).ToListAsync());
 
-        // GET /api/countries — a proxy: the browser can't call a service without CORS, your server can
+        // Fetch country choices through the backend to avoid cross-origin requests from the browser
         app.MapGet("/api/countries", async (IMemoryCache cache, IHttpClientFactory http, ILoggerFactory logs, IWebHostEnvironment env, HttpResponse response) =>
         {
             response.Headers.CacheControl = "public, max-age=86400";
@@ -29,9 +28,10 @@ public static class ChoicesFromWeb
                     return all!.Select(c => new Country(c.Cca2, c.Name.Common)).OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
                 });
             }
-            catch (Exception e)   // down, or a different answer: serve the bundled list for 10 minutes, so requests don't each wait for the timeout
+            catch (Exception e)
             {
                 logs.CreateLogger("ChoicesFromWeb").LogWarning(e, "restcountries.com failed; serving shared/seed/countries.json");
+                // Cache the bundled list to avoid retrying the provider on every request
                 return cache.Set("countries", BundledCountries(env), TimeSpan.FromMinutes(10));
             }
         });

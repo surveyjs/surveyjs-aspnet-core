@@ -1,0 +1,20 @@
+@page "/examples/records-edit"
+@model ExampleModel
+
+@section description {
+    <p>Let users add, edit, and delete database records directly in a table. The data source's <code>keyField</code> identifies each record, and its <code>insert</code>, <code>update</code>, and <code>remove</code> methods send one request per action. Updates include only the fields that changed.</p>
+}
+
+@section tryThis {
+    <li>Edit a cell, delete a different order, then click <strong>Add Order</strong>. Open <strong>Requests</strong> to see the <code>PATCH</code>, <code>DELETE</code>, and <code>POST</code> requests. Open <strong>Data</strong> to see which orders were added, changed, or removed.</li>
+    <li>Expand the <code>PATCH</code> request and check which field the update sent.</li>
+    <li>Turn on <strong>Fail the next write</strong>, then edit a cell. The server rejects the update, and the demo shows an error while keeping your edit visible.</li>
+    <li>Click <strong>Start over</strong> to restore the sample orders. Your changes affect only your copy of the sample data.</li>
+}
+
+@section actions {
+    @* Demo only: the next POST, PATCH or DELETE carries X-Demo-Fail, and the server answers 503 *@
+    <label class="flex items-center gap-2 text-gray-700"><input id="fail-next-write" type="checkbox">Fail the next write</label>
+    @await Html.PartialAsync("_StartOver", false)
+    @await Html.PartialAsync("_RecordsStatus")
+}

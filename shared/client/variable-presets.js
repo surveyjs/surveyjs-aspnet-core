@@ -24,13 +24,13 @@ const creator = new SurveyCreator({
   }
 });
 creator.onVariablePresetsChanged.add((_, options) => {
-  // Switching scenarios changes only Preview; editing persists the preset list
+  // Save edits to the preset list and keep changes to the active preset local to Preview
   if (loaded && options.reason === "edit") { saver.changed(); saver.save(); }
 });
 // #endregion
 
 // #region sjs:variable-presets.save
-// Save the list, rather than wrapping it in another variablePresets configuration
+// Persist the presets separately from the form schema
 const saver = createSchemaSaver(() => creator.variablePresets.presets ?? [], async json => {
   const response = await fetch(`/api/variable-presets/${formId}`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: json

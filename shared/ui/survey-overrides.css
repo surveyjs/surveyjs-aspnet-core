@@ -10,3 +10,21 @@
     --sjs2-layout-component-survey-header-padding-horizontal: 0px;
     --sjs2-layout-component-page-header-padding-horizontal: 0px;
 }
+
+/* Compact columns in Add, Edit, and Delete Records */
+.sjs-theme-overrides [data-name="orders"] .sd-formbox__input[type="date"] {
+    --sjs2-layout-component-input-medium-content-padding-horizontal: var(--sjs2-spacing-x050);
+}
+
+.sjs-theme-overrides [data-name="orders"] .sd-dropdown {
+    --sjs2-layout-component-action-small-box-padding-horizontal: var(--sjs2-spacing-x025);
+    --sjs2-layout-component-formbox-medium-padding-horizontal: 0px;
+    --sjs2-layout-component-formbox-medium-gap: 0px;
+    --sjs2-layout-component-input-medium-action-group-gap: 0px;
+    --sjs2-layout-component-input-medium-content-padding-horizontal: 0px;
+    padding-inline-start: var(--sjs2-spacing-x100);
+}
+
+.sjs-theme-overrides [data-name="orders"] .sd-table:not(.sd-table--view) .sd-table__cell--boolean .sd-table__header-sort-button {
+    padding-inline: var(--sjs2-spacing-x050);
+}

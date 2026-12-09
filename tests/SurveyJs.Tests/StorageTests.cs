@@ -11,7 +11,7 @@ namespace SurveyJsAspNetCore.Tests;
 /// <summary>EF Core: migrations, seeding, sandbox copies and their removal (on Windows too, where pooled connections lock files).</summary>
 public sealed class StorageTests
 {
-    private static readonly string[] Tables = ["forms", "responses", "progress", "files", "offices", "customers", "shipping_rates", "claims", "variable_presets", "users"];
+    private static readonly string[] Tables = ["forms", "responses", "progress", "files", "offices", "customers", "shipping_rates", "claims", "variable_presets", "orders", "users"];
 
     [Fact]
     public async Task TheModelHasNoChangesWithoutAMigration()

@@ -17,7 +17,6 @@ public static class FillTogether
     public static IEndpointRouteBuilder MapFillTogether(this IEndpointRouteBuilder app)
     {
         #region sjs:fill-together.server
-        // A WebSocket endpoint relays JSON between the people filling one record: answers, focus and cursors
         app.Map("/ws/rooms/{recordId:regex(^[A-Za-z0-9_-]{{1,64}}$)}", async (string recordId, string? name, HttpContext context,
             FillRooms rooms, RequestStorage storage, ILogger<FillRoom> log) =>
         {
@@ -25,7 +24,8 @@ public static class FillTogether
             // Demo only: the demo_user cookie stands in for your real session check here (may this user open this record?)
             if (context.User.Identity?.IsAuthenticated != true) return Results.Json(new { error = "Sign in to fill this record" }, statusCode: 403);
             var database = storage.DatabasePath;
-            var room = await rooms.OpenAsync(RoomKey.For(storage, recordId), () => SeedAsync(database, recordId));   // the definition + the saved answers
+            // Start each new room with the form schema and saved answers
+            var room = await rooms.OpenAsync(RoomKey.For(storage, recordId), () => SeedAsync(database, recordId));
 
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             await using var me = new Participant(socket, DisplayName(name, context.User.Identity.Name!));
@@ -39,27 +39,28 @@ public static class FillTogether
             {
                 await foreach (var raw in me.ReceiveAsync(context.RequestAborted))
                 {
-                    var message = Parse(raw);                                 // objects stay objects: {} is relayed as {}
+                    var message = Parse(raw);
                     switch (Text(message?["type"]))
                     {
                         case "complete" when message!["data"] is JsonObject data:
                             await CompleteAsync(room, me, data, database, log);
                             break;
                         case "value" when Text(message!["key"]) is { } key && room.ResponseId is null:
-                            room.SetValue(key, message["value"]);              // last write wins
+                            room.SetValue(key, message["value"]);
                             room.Broadcast(me, new { type = "value", from = me.Id, key, value = message["value"] });
                             break;
-                        case "presence" when message!["state"] is not null && raw.Length <= 4096:   // stamp identity, relay
+                        case "presence" when message!["state"] is not null && raw.Length <= 4096:
                             var retain = message["retain"]?.GetValueKind() != JsonValueKind.False;
                             if (retain) me.State = message["state"];
                             room.Broadcast(me, new { type = "peer", retain, peer = FillRoom.Peer(me, message["state"]) }, droppable: !retain);
                             break;
-                    }                                                         // unknown types: ignore
+                    }
                 }
             }
             finally
             {
-                room.Leave(me);                                               // peer-left; the room is dropped 2 s after the last person leaves
+                // Give participants time to reconnect
+                room.Leave(me);
             }
             return Results.Empty;
         });
@@ -68,15 +69,15 @@ public static class FillTogether
     }
 
     #region sjs:fill-together.complete
-    // Save once per room session and send the same confirmation to every participant
+    // Save one response per room session and send its ID to every participant
     private static async Task CompleteAsync(FillRoom room, Participant from, JsonObject data, string database, ILogger log)
     {
-        await room.Saving.WaitAsync();                                       // two people may finish at the same moment
+        await room.Saving.WaitAsync();
         try
         {
             if (room.ResponseId is null)
             {
-                await using var db = SurveyDbSetup.Open(database);           // a context of its own: the socket outlives the request
+                await using var db = SurveyDbSetup.Open(database);
                 room.ResponseId = await StoredJson.InsertResponseAsync(db, "job-sheet", data);
                 room.ReplaceValues(data);
             }

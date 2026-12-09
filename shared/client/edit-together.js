@@ -53,7 +53,7 @@ function configureSaving() {
   creator.saveSurveyFunc = async (saveNo, callback) => {
     const saved = await saver.save();
     callback(saveNo, saved);
-    // Creator says "not saved" in the callback; show the server's reason after it
+    // Show the server's error after Creator reports the failed save
     if (!saved) creator.notify(saver.error, "error");
   };
   creator.onModified.add(() => { if (ready && !collab.isApplying) saver.changed(); });
@@ -61,7 +61,7 @@ function configureSaving() {
 // #endregion
 
 // #region sjs:edit-together.client
-// Rebuild the shared form from its saved schema and ordered edit log
+// Rebuild the shared form by replaying edits over the room's starting schema
 function initialize(message) {
   creator?.dispose();
   creator = new SurveyCreator({ showTranslationTab: true });

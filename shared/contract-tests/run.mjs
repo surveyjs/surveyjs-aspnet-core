@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Contract test for server-integration-v4: calls every endpoint of the Server Integration page
+// Contract test for server-integration-v5: calls every endpoint of the Server Integration page
 // and checks the documented shape. Zero dependencies, Node 22+. The same file in every platform repo.
 //
 //   BASE_URL=http://127.0.0.1:8000 node shared/contract-tests/run.mjs [--steps save-response,choices-from-web]
@@ -47,7 +47,7 @@ const TEXTS = {
   "in-process": { noAiProvider: "No AI provider is configured for document extraction" },
 };
 
-const ALL_STEPS = ["save-response", "load-definition-variables-data", "resume-progress", "store-files", "choices-from-web", "async-functions", "relational-storage", "fill-together", "dashboard", "creator-load-save", "creator-uploads", "ai-translation", "variable-presets", "edit-together", "validate-response", "lint-definition", "server-pdf", "extract-from-paper"];
+const ALL_STEPS = ["save-response", "load-definition-variables-data", "resume-progress", "store-files", "choices-from-web", "async-functions", "relational-storage", "fill-together", "records-load", "records-query", "records-edit", "dashboard", "creator-load-save", "creator-uploads", "ai-translation", "variable-presets", "edit-together", "validate-response", "lint-definition", "server-pdf", "extract-from-paper"];
 
 const stepsArg = process.argv.slice(2).join(" ").match(/--steps[= ]([^\s]+)/)?.[1];
 const SELECTED = new Set(stepsArg ? stepsArg.split(",").map((s) => s.trim()).filter(Boolean) : ALL_STEPS);
@@ -330,6 +330,152 @@ check("relational-storage POST /api/claims keeps the JSON and the version, and f
   expectEqual(s.responses?.[0]?.form_id, "claim", "form_id");
   expectEqual(s.claims?.[0]?.customer_email, "contract@example.com", "claims.customer_email");
   expect(Number(s.claims?.[0]?.amount) === 1840.5, `claims.amount: ${s.claims?.[0]?.amount}`);
+});
+
+// ---------- Work with Records: records-load, records-query, records-edit
+// Every check leaves the orders as seeded: records-edit deletes what it inserts and changes only its own row.
+const ORDERS = JSON.parse(readShared("seed/orders.json"));
+const READ = { skip: 0, take: 10, filter: null, sort: [] };
+const orders = async () => (await http("GET", "/api/orders")).data;
+const query = (body, headers) => http("POST", "/api/orders/query", { json: body, headers });
+const ids = (records) => (records ?? []).map((order) => order.id);
+function expectExactError(r, status, what, error) {
+  expectStatus(r, status, what);
+  expectEqual(r.data, { error }, what);
+}
+
+check("records-load GET /api/orders returns every seeded order in id order, with the seed's values and types", "records-load", async () => {
+  const r = await http("GET", "/api/orders");
+  expectStatus(r, 200, "GET /api/orders");
+  expectEqual(r.data, ORDERS, "GET /api/orders");
+});
+
+check("records-query POST /api/orders/query returns one page and the total; the server sorts by id last", "records-query", async () => {
+  const r = await query({ ...READ, skip: 10 });
+  expectStatus(r, 200, "POST /api/orders/query");
+  expectEqual(Object.keys(r.data ?? {}).sort(), ["records", "total"], "the answer's keys");
+  expectEqual(r.data.total, 240, "total");
+  expectEqual(r.data.records, ORDERS.slice(10, 20), "records 11 to 20");
+  const filter = { and: [{ field: "country", op: "equal", value: "germany" }, { field: "priority", op: "equal", value: true }] };
+  const sorted = await query({ ...READ, take: 100, filter, sort: [{ field: "amount", direction: "desc" }] });
+  const expected = ORDERS.filter((o) => o.country === "Germany" && o.priority).sort((a, b) => b.amount - a.amount || a.id - b.id);
+  expect(expected.length > 0, "the seed has priority orders from Germany");
+  expectEqual(ids(sorted.data?.records), ids(expected), "a tree filter (text equality ignores case), sorted by amount, then id");
+  expectEqual(sorted.data.total, expected.length, "total of the filter");
+});
+
+check("records-query a quote in a value is a value", "records-query", async () => {
+  const r = await query({ ...READ, take: 100, filter: { field: "customer", op: "contains", value: "O'Brien" } });
+  const expected = ORDERS.filter((o) => o.customer === "Liam O'Brien");
+  expect(expected.length > 0, "the seed has Liam O'Brien's orders");
+  expectStatus(r, 200, "contains O'Brien");
+  expectEqual(ids(r.data?.records), ids(expected), "Liam O'Brien's orders");
+});
+
+check("records-query POST /api/orders/query answers 400 { error } for a body it doesn't expect, an expression text included", "records-query", async () => {
+  const shape = "Expected { skip, take, filter, sort }";
+  const range = "skip must be 0 or more and take 1 to 100";
+  const invalid = "The filter is not valid";
+  for (const [what, body, error] of [
+    ["not an object", [1, 2], shape],
+    ["a missing key", { skip: 0, take: 10, filter: null }, shape],
+    ["an extra key", { ...READ, search: "x" }, shape],
+    ["sort is not a list", { ...READ, sort: "amount" }, shape],
+    ["a sort item without a field", { ...READ, sort: [{ direction: "asc" }] }, shape],
+    ["a sort direction", { ...READ, sort: [{ field: "amount", direction: "up" }] }, shape],
+    ["skip below 0", { ...READ, skip: -1 }, range],
+    ["take 0", { ...READ, take: 0 }, range],
+    ["take over 100", { ...READ, take: 101 }, range],
+    ["take as text", { ...READ, take: "10" }, range],
+    ["an unknown operator", { ...READ, filter: { field: "amount", op: "like", value: 1 } }, invalid],
+    ["expression text", { ...READ, filter: "{amount} > 1" }, invalid],
+    ["a value of the wrong type", { ...READ, filter: { field: "amount", op: "greater", value: "a lot" } }, invalid],
+    ["an unknown filter field", { ...READ, filter: { field: "secret", op: "equal", value: 1 } }, "Unknown field: secret"],
+    ["an unknown sort field", { ...READ, sort: [{ field: "secret" }] }, "Unknown field: secret"],
+  ]) expectExactError(await query(body), 400, what, error);
+});
+
+check("records-query POST /api/orders/count returns the total a filter matches, 400 { error } for a body it doesn't expect", "records-query", async () => {
+  const count = (json) => http("POST", "/api/orders/count", { json });
+  const empty = await count({ filter: { field: "status", op: "empty" } });
+  expectStatus(empty, 200, "count of empty statuses");
+  expectEqual(empty.data, { total: ORDERS.filter((o) => o.status === null).length }, "count of empty statuses");
+  expectEqual((await count({ filter: null })).data, { total: 240 }, "count without a filter");
+  expectExactError(await count(READ), 400, "count with a read body", "Expected { filter }");
+  expectExactError(await count({ filter: { field: "secret", op: "empty" } }), 400, "count of an unknown field", "Unknown field: secret");
+  expectExactError(await count({ filter: { nope: [] } }), 400, "count of a node that isn't a filter", "The filter is not valid");
+});
+
+check("records-edit insert, then update, then delete: 201 with the stored order and its defaults, 204, 204", "records-edit", async () => {
+  const r = await http("POST", "/api/orders", { json: { id: 7, customer: "Zoë Laurent", amount: 12.5 } });
+  expectStatus(r, 201, "POST /api/orders");
+  const id = r.data?.id;
+  try {
+    expect(Number.isInteger(id) && id > 240, `the database assigns the id, not the body: ${id}`);
+    const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+    expect([day(-1), day(0), day(1)].includes(r.data.ordered_on), `ordered_on defaults to today: ${r.data.ordered_on}`);
+    const stored = { id, customer: "Zoë Laurent", country: null, product: null, quantity: null, amount: 12.5, ordered_on: r.data.ordered_on, status: "new", priority: false };
+    expectEqual(r.data, stored, "the stored order");
+    expectStatus(await http("PATCH", `/api/orders/${id}`, { json: { quantity: 3, priority: true } }), 204, "PATCH /api/orders/:id");
+    let all = await orders();
+    expectEqual(all.find((o) => o.id === id), { ...stored, quantity: 3, priority: true }, "the order after the update");
+    expectStatus(await http("PATCH", `/api/orders/${id}`, { json: { status: null } }), 204, "PATCH of one field");
+    all = await orders();
+    expectEqual(all.find((o) => o.id === id), { ...stored, quantity: 3, priority: true, status: null }, "only the sent field changed");
+    expectEqual(all.find((o) => o.id === 7), ORDERS[6], "order 7 (the id in the insert's body) didn't change");
+  } finally {
+    if (Number.isInteger(id) && id > 240) expectStatus(await http("DELETE", `/api/orders/${id}`), 204, "DELETE /api/orders/:id");
+  }
+  expectEqual(await orders(), ORDERS, "the orders after the delete");
+});
+
+check("records-edit an unknown order answers 404 { error: \"Unknown order\" }", "records-edit", async () => {
+  expectExactError(await http("PATCH", "/api/orders/999999999", { json: { quantity: 1 } }), 404, "PATCH an unknown id", "Unknown order");
+  expectExactError(await http("DELETE", "/api/orders/999999999"), 404, "DELETE an unknown id", "Unknown order");
+  expectExactError(await http("DELETE", "/api/orders/abc"), 404, "DELETE a text id", "Unknown order");
+});
+
+check("records-edit a write that isn't an order, names an unknown field or has a wrong type answers 422 { error }, nothing changed", "records-edit", async () => {
+  for (const [what, method, path, json, error] of [
+    ["insert: not an object", "POST", "/api/orders", [1, 2], "Expected an order: a JSON object"],
+    ["insert: an unknown field", "POST", "/api/orders", { discount: 5 }, "Unknown field: discount"],
+    ["insert: a number as text", "POST", "/api/orders", { quantity: "3" }, "quantity must be a whole number or null"],
+    ["insert: a fraction for a whole number", "POST", "/api/orders", { quantity: 1.5 }, "quantity must be a whole number or null"],
+    ["insert: a text as a number", "POST", "/api/orders", { amount: "ten" }, "amount must be a number or null"],
+    ["insert: a date", "POST", "/api/orders", { ordered_on: "02.12.2026" }, "ordered_on must be a date (YYYY-MM-DD) or null"],
+    ["insert: a boolean", "POST", "/api/orders", { priority: "yes" }, "priority must be true or false or null"],
+    ["insert: a text", "POST", "/api/orders", { customer: { first: "Ann" } }, "customer must be a text or null"],
+    ["update: an id in the body", "PATCH", "/api/orders/1", { id: 2, quantity: 1 }, "The id can't be changed"],
+    ["update: no fields", "PATCH", "/api/orders/1", {}, "Expected the changed fields"],
+    ["update: an unknown field", "PATCH", "/api/orders/1", { discount: 5 }, "Unknown field: discount"],
+    ["update: a wrong type", "PATCH", "/api/orders/1", { amount: "12" }, "amount must be a number or null"],
+  ]) expectExactError(await http(method, path, { json }), 422, what, error);
+  expectEqual(await orders(), ORDERS, "the orders after the refused writes");
+});
+
+// Demo only: records-edit's "Fail the next write" and Start over
+check("records-edit X-Demo-Fail answers 503 to a write and never to a read; POST /demo/orders/reset restores the seed, same-origin only", "records-edit", async () => {
+  const fail = { "X-Demo-Fail": "1" };
+  expectExactError(await http("PATCH", "/api/orders/1", { json: { quantity: 1 }, headers: fail }), 503, "PATCH with X-Demo-Fail", "The demo failed this write on purpose");
+  expectExactError(await http("POST", "/api/orders", { json: {}, headers: fail }), 503, "POST with X-Demo-Fail", "The demo failed this write on purpose");
+  expectExactError(await http("DELETE", "/api/orders/1", { headers: fail }), 503, "DELETE with X-Demo-Fail", "The demo failed this write on purpose");
+  expectStatus(await http("GET", "/api/orders", { headers: fail }), 200, "GET with X-Demo-Fail");
+  expectStatus(await query(READ, fail), 200, "POST /api/orders/query with X-Demo-Fail");
+  expectEqual(await orders(), ORDERS, "the orders after the failed writes");
+
+  const reset = (site) => http("POST", "/demo/orders/reset", { headers: { "Sec-Fetch-Site": site } });
+  const added = await http("POST", "/api/orders", { json: {} });
+  expectStatus(added, 201, "POST /api/orders");
+  expectStatus(await http("PATCH", "/api/orders/1", { json: { quantity: 99 } }), 204, "PATCH /api/orders/1");
+  expect((await reset("cross-site")).status >= 400, "a cross-site reset is refused");
+  expectEqual((await orders()).find((o) => o.id === 1)?.quantity, 99, "order 1 after a refused reset");
+  expectStatus(await reset("same-origin"), 204, "POST /demo/orders/reset");
+  expectEqual(await orders(), ORDERS, "the orders after Start over");
+  const next = await http("POST", "/api/orders", { json: {} });
+  expectStatus(next, 201, "POST /api/orders after Start over");
+  expect(next.data?.id > added.data?.id, `an id is never used twice, even after Start over: ${added.data?.id}, then ${next.data?.id}`);
+  expectStatus(await http("DELETE", `/api/orders/${next.data.id}`), 204, "DELETE the order added after Start over");
+  expectEqual(await orders(), ORDERS, "the orders at the end");
 });
 
 // ---------- dashboard
@@ -769,7 +915,7 @@ check("fill-together and edit-together relays: sandboxes get separate rooms, one
 
 // ------------------------------------------------------------------------------------------------
 
-console.log(`Contract server-integration-v4 against ${BASE_URL} (SERVICE=${SERVICE} AI=${AI}${VALIDATE ? " VALIDATE_RESPONSES" : ""}${LINT ? " LINT_DEFINITIONS" : ""}${DEMO ? " DEMO_MODE" : ""})`);
+console.log(`Contract server-integration-v5 against ${BASE_URL} (SERVICE=${SERVICE} AI=${AI}${VALIDATE ? " VALIDATE_RESPONSES" : ""}${LINT ? " LINT_DEFINITIONS" : ""}${DEMO ? " DEMO_MODE" : ""})`);
 let failed = 0, passed = 0, skipped = 0;
 for (const c of checks) {
   const missing = c.steps.filter((s) => !SELECTED.has(s));

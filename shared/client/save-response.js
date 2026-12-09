@@ -3,7 +3,6 @@ import { mountSurvey, note, onStored, show } from "./host.js";
 import { Model } from "survey-core";
 
 // #region sjs:save-response.client
-// Define the form directly in the page - no database needed
 const definition = {
   title: "Contact us", completeText: "Send message",
   elements: [
@@ -12,7 +11,6 @@ const definition = {
   ]
 };
 const survey = new Model(definition);
-// Save after completion; SurveyJS offers a retry action if saving fails
 survey.onComplete.add(async (sender, options) => {
   try {
     const response = await fetch("/api/responses", {
@@ -24,6 +22,7 @@ survey.onComplete.add(async (sender, options) => {
     sender.setVariable("responseId", id);
     options.showSaveSuccess();
   } catch {
+    // Let SurveyJS offer a retry for a failed save
     options.showSaveError("We couldn't save your message. Please try again.");
   }
 });

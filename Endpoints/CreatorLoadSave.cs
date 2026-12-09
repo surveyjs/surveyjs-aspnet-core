@@ -14,17 +14,16 @@ public static class CreatorLoadSave
     public static IEndpointRouteBuilder MapCreatorLoadSave(this IEndpointRouteBuilder app)
     {
         #region sjs:creator-load-save.server
-        // PUT /api/forms/{id} — store the definition as-is: it's one JSON document
         app.MapPut("/api/forms/{id}", async (string id, HttpRequest request, ClaimsPrincipal user, IAuthorizationService auth, SurveyDb db) =>
         {
-            var allowed = await auth.AuthorizeAsync(user, "edit-forms");   // editing is an admin action: 403 otherwise
+            var allowed = await auth.AuthorizeAsync(user, "edit-forms");
             if (!allowed.Succeeded)
                 return Results.Json(new { error = allowed.Failure?.FailureReasons.FirstOrDefault()?.Message }, statusCode: 403);
-            // The raw body, not a bound class: binding would drop the keys the class doesn't know and re-format numbers
+            // Decode the raw body so that empty JSON objects stay objects
             var definition = await StoredJson.ReadBodyAsync(request);
-            await StoredJson.UpsertAsync(db, StoredTable.Forms, id, definition);   // stored as it arrived: 1.0 stays 1.0
+            await StoredJson.UpsertAsync(db, StoredTable.Forms, id, definition);
 
-            return Results.NoContent();   // the next page load renders the new version
+            return Results.NoContent();
         });
         #endregion
         return app;

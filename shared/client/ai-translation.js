@@ -28,7 +28,7 @@ creator.saveSurveyFunc = (saveNo, callback) => saver.save().then(saved => {
 creator.onModified.add(() => { if (loaded) saver.changed(); });
 
 // #region sjs:ai-translation.client
-// Return translated strings in the original order, and always finish the callback
+// Keep translations in source order and call the callback even if translation fails
 creator.onMachineTranslate.add(async (_, options) => {
   showError("");
   try {

@@ -11,23 +11,24 @@ public static class LintDefinition
     public static IEndpointRouteBuilder MapLintDefinition(this IEndpointRouteBuilder app)
     {
         #region sjs:lint-definition.server
-        // PUT /api/forms/{id} — lint the definition from Creator before storing it
         app.MapPut("/api/forms/{id}", async (string id, HttpRequest request, ClaimsPrincipal user, IAuthorizationService auth, SurveyDb db, SurveyJsService service) =>
         {
             var allowed = await auth.AuthorizeAsync(user, "edit-forms");
             if (!allowed.Succeeded)
                 return Results.Json(new { error = allowed.Failure?.FailureReasons.FirstOrDefault()?.Message }, statusCode: 403);
-            var definition = await StoredJson.ReadBodyAsync(request);   // the raw body keeps {} as {} (see Load and Save Form JSON Schemas)
+            // Decode the raw body so that empty JSON objects stay objects
+            var definition = await StoredJson.ReadBodyAsync(request);
 
             var lint = await service.PostAsync("/schema", definition, TimeSpan.FromSeconds(10));
             if (lint is { Status: 422, Object: { } found } && found.ContainsKey("errors") && found.ContainsKey("warnings"))
-                return Results.Text(lint.Text, "application/json", statusCode: 422);      // errors: refuse the save, report them as they are
+                return Results.Text(lint.Text, "application/json", statusCode: 422);
+            // Save when the linter reports a clean result or warnings only
             var warningsOnly = lint is { Status: 200, Object: { Count: 1 } answer } && answer.ContainsKey("warnings");
-            if (!warningsOnly && lint is not { Status: 200, Object.Count: 0 })           // fail closed: nothing else counts as clean
+            if (!warningsOnly && lint is not { Status: 200, Object.Count: 0 })
                 throw service.Unexpected("/schema", lint);
-            await StoredJson.UpsertAsync(db, StoredTable.Forms, id, definition);         // stored as it arrived: 1.0 stays 1.0
+            await StoredJson.UpsertAsync(db, StoredTable.Forms, id, definition);
 
-            return warningsOnly ? Results.Json(new { warnings = lint.Object!["warnings"] }) : Results.NoContent();   // warnings don't block the save
+            return warningsOnly ? Results.Json(new { warnings = lint.Object!["warnings"] }) : Results.NoContent();
         });
         #endregion
         return app;

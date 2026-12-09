@@ -1,0 +1,88 @@
+{
+  "showNavigationButtons": false,
+  "elements": [
+    {
+      "type": "filter",
+      "name": "orders-filter",
+      "title": "Find orders",
+      "targetQuestion": "orders",
+      "searchFields": ["customer", "product"],
+      "searchPlaceholder": "Search customers and products"
+    },
+    {
+      "type": "matrixdynamic",
+      "name": "orders",
+      "titleLocation": "hidden",
+      "pageSize": 10,
+      "allowSort": true,
+      "addRowText": "Add Order",
+      "columns": [
+        {
+          "name": "id",
+          "title": "Order #",
+          "cellType": "text",
+          "inputType": "number",
+          "readOnly": true,
+          "width": "80px",
+          "minWidth": "80px"
+        },
+        { "name": "customer", "title": "Customer", "cellType": "text" },
+        {
+          "name": "country",
+          "title": "Country",
+          "cellType": "dropdown",
+          "width": "156px",
+          "minWidth": "156px",
+          "choices": ["France", "Germany", "Italy", "Poland", "Spain", "Sweden", "United Kingdom"]
+        },
+        { "name": "product", "title": "Product", "cellType": "text" },
+        {
+          "name": "quantity",
+          "title": "Quantity",
+          "cellType": "text",
+          "inputType": "number",
+          "width": "88px",
+          "minWidth": "88px"
+        },
+        {
+          "name": "amount",
+          "title": "Amount",
+          "cellType": "text",
+          "inputType": "number",
+          "width": "84px",
+          "minWidth": "84px"
+        },
+        {
+          "name": "ordered_on",
+          "title": "Ordered on",
+          "cellType": "text",
+          "inputType": "date",
+          "width": "124px",
+          "minWidth": "124px"
+        },
+        {
+          "name": "status",
+          "title": "Status",
+          "cellType": "dropdown",
+          "width": "124px",
+          "minWidth": "124px",
+          "choices": [
+            { "value": "new", "text": "New" },
+            { "value": "processing", "text": "Processing" },
+            { "value": "shipped", "text": "Shipped" },
+            { "value": "delivered", "text": "Delivered" },
+            { "value": "cancelled", "text": "Cancelled" }
+          ]
+        },
+        {
+          "name": "priority",
+          "title": "Priority",
+          "cellType": "boolean",
+          "displayMode": "checkbox",
+          "width": "68px",
+          "minWidth": "68px"
+        }
+      ]
+    }
+  ]
+}

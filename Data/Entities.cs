@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace SurveyJsAspNetCore.Data;
@@ -84,6 +85,27 @@ public class VariablePreset
 {
     [Key, Column("key")] public string Key { get; set; } = "";
     [Column("json")] public string Json { get; set; } = "";
+}
+
+/// <summary>
+/// An order of the Work with Records examples: real columns, one row per record, unlike the JSON documents above. The
+/// JSON names are the client's (records-*.json), so an order serializes as the matrix reads it. The id is an
+/// AUTOINCREMENT key: SQLite never reuses one, not even after Start over. Amount is a double (SQLite REAL), not a
+/// decimal, which EF Core stores as TEXT and couldn't sort or compare as a number.
+/// </summary>
+[Table("orders")]
+public class Order
+{
+    [Column("id"), JsonPropertyName("id")] public long Id { get; set; }
+    [Column("customer"), JsonPropertyName("customer")] public string? Customer { get; set; }
+    [Column("country"), JsonPropertyName("country")] public string? Country { get; set; }
+    [Column("product"), JsonPropertyName("product")] public string? Product { get; set; }
+    [Column("quantity"), JsonPropertyName("quantity")] public long? Quantity { get; set; }
+    [Column("amount"), JsonPropertyName("amount")] public double? Amount { get; set; }
+    /// <summary>"YYYY-MM-DD", so date filters are text comparisons.</summary>
+    [Column("ordered_on"), JsonPropertyName("ordered_on")] public string? OrderedOn { get; set; }
+    [Column("status"), JsonPropertyName("status")] public string? Status { get; set; }
+    [Column("priority"), JsonPropertyName("priority")] public bool Priority { get; set; }
 }
 
 /// <summary>Demo only: the demo users (Demo/DemoUsers.cs). A real app has its own users, or ASP.NET Core Identity.</summary>

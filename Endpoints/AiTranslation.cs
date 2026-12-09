@@ -15,17 +15,17 @@ public static class AiTranslation
     public static IEndpointRouteBuilder MapAiTranslation(this IEndpointRouteBuilder app)
     {
         #region sjs:ai-translation.server
-        // POST /api/translate — strings in, translated strings out (same order); nothing goes to SurveyJS
         app.MapPost("/api/translate", async (TranslateRequest body, AiTranslationClient ai, IOptions<SurveyJsOptions> options, CancellationToken aborted) =>
         {
             if (string.IsNullOrEmpty(options.Value.AiApiKey))
                 return Results.Json(new { error = "Set AI_API_KEY to enable translation" }, statusCode: 501);
 
-            var translated = await ai.TranslateAsync(body.Strings, body.From, body.To, aborted);   // any OpenAI-compatible provider: your key, your choice
+            // Call the translation provider using the server's configured API key
+            var translated = await ai.TranslateAsync(body.Strings, body.From, body.To, aborted);
             if (translated is not JsonArray list || list.Count != body.Strings.Count || list.Any(s => s?.GetValueKind() != JsonValueKind.String))
                 return Results.Json(new { error = "The AI provider returned an unexpected answer" }, statusCode: 502);
 
-            return Results.Json(list);   // what options.callback() takes
+            return Results.Json(list);
         });
         #endregion
         return app;

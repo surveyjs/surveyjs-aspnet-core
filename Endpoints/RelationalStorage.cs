@@ -10,20 +10,20 @@ public static class RelationalStorage
     public static IEndpointRouteBuilder MapRelationalStorage(this IEndpointRouteBuilder app)
     {
         #region sjs:relational-storage.server
-        // POST /api/claims — original JSON first, then the columns you query
         app.MapPost("/api/claims", async (HttpRequest request, SurveyDb db) =>
         {
-            // Read the raw request body: binding to a class would drop unknown keys and re-format numbers in the stored JSON
+            // Decode the raw body so that empty JSON objects stay objects
             if (await StoredJson.ReadBodyAsync(request) is not JsonObject body
                 || body["data"] is not JsonNode data || body["definitionVersion"] is not JsonValue version)
             {
                 return Results.Json(new { error = "Expected { data, definitionVersion }" }, statusCode: 400);
             }
 
+            // Save the full response and its queryable columns in one transaction
             await using var transaction = await db.Database.BeginTransactionAsync();
-            var responseId = await StoredJson.InsertResponseAsync(db, "claim", data,   // the original, stored as it arrived: 1.0 stays 1.0
-                definitionVersion: version.ToString());                               // keep the original and its version
-            db.Claims.Add(new StoredClaim                                                 // keys come from valueName
+            var responseId = await StoredJson.InsertResponseAsync(db, "claim", data,
+                definitionVersion: version.ToString());
+            db.Claims.Add(new StoredClaim
             {
                 ResponseId = responseId,
                 CustomerEmail = (string?)data["customer_email"],

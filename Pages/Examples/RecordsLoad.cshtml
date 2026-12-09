@@ -1,0 +1,16 @@
+@page "/examples/records-load"
+@model ExampleModel
+
+@section description {
+    <p>Load all records from your database in one request and display them in a read-only Dynamic Matrix. The browser filters, sorts, and paginates the records locally, so these actions send no additional requests.</p>
+}
+
+@section tryThis {
+    <li>Open <strong>Requests</strong> and expand <code>GET /api/orders</code> to see all the orders loaded in one response.</li>
+    <li>Switch to another data page, sort by <strong>Amount</strong>, then filter by <strong>Country</strong> or search for a customer the search bar. The matrix updates without sending another request.</li>
+    <li>Open <strong>Data</strong> to see how many orders the database holds.</li>
+}
+
+@section actions {
+    @await Html.PartialAsync("_RecordsStatus")
+}

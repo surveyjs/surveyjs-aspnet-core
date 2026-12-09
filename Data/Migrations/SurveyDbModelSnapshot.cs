@@ -66,6 +66,59 @@ namespace SurveyJsAspNetCore.Data.Migrations
                     b.ToTable("offices");
                 });
 
+            modelBuilder.Entity("SurveyJsAspNetCore.Data.Order", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id")
+                        .HasJsonPropertyName("id");
+
+                    b.Property<double?>("Amount")
+                        .HasColumnType("REAL")
+                        .HasColumnName("amount")
+                        .HasJsonPropertyName("amount");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("country")
+                        .HasJsonPropertyName("country");
+
+                    b.Property<string>("Customer")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer")
+                        .HasJsonPropertyName("customer");
+
+                    b.Property<string>("OrderedOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ordered_on")
+                        .HasJsonPropertyName("ordered_on");
+
+                    b.Property<bool>("Priority")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("priority")
+                        .HasJsonPropertyName("priority");
+
+                    b.Property<string>("Product")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product")
+                        .HasJsonPropertyName("product");
+
+                    b.Property<long?>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quantity")
+                        .HasJsonPropertyName("quantity");
+
+                    b.Property<string>("Status")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status")
+                        .HasJsonPropertyName("status");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("orders");
+                });
+
             modelBuilder.Entity("SurveyJsAspNetCore.Data.ProgressEntry", b =>
                 {
                     b.Property<string>("Key")

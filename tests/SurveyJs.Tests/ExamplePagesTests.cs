@@ -12,7 +12,7 @@ public sealed partial class ExamplePagesTests : IAsyncLifetime
 
     private static readonly string[] StartOverPages =
         ["save-response", "load-definition-variables-data", "resume-progress", "store-files", "choices-from-web", "async-functions",
-         "relational-storage", "validate-response", "extract-from-paper"];
+         "relational-storage", "records-edit", "validate-response", "extract-from-paper"];
 
     private readonly TestApp app = new();
 
@@ -41,7 +41,7 @@ public sealed partial class ExamplePagesTests : IAsyncLifetime
         Assert.Contains("<script type=\"importmap\">", html);
         var config = JsonNode.Parse(Config().Match(html).Groups[1].Value)!;
         Assert.Equal(slug, (string?)config["slug"]);
-        Assert.Equal("3.2.7", (string?)config["version"]);
+        Assert.Equal("3.3.1", (string?)config["version"]);
         foreach (var id in new[] { "side-panel", "panel-tabs", "panel-description", "panel-requests", "panel-stored", "main-tabs", "panel-toggle", "panel-demo", "panel-code", "component", "request-row", "stored-section", "note" })
         {
             Assert.Contains($"id=\"{id}\"", html);
@@ -59,7 +59,9 @@ public sealed partial class ExamplePagesTests : IAsyncLifetime
         var catalog = await PageAsync("/");
         Assert.Contains("ASP.NET Core Backend Integration · SurveyJS", catalog);
         Assert.Contains("Build an ASP.NET Core Backend for&nbsp;Your SurveyJS Forms", catalog);
-        Assert.Equal(18, Regex.Matches(catalog, "Run Example").Count);
+        Assert.Equal(21, Regex.Matches(catalog, "Run Example").Count);
+        Assert.Contains("add, edit, and delete records through your ASP.NET Core backend.", catalog);
+        Assert.Contains("/shared/ui/images/icon-table.svg", catalog);
         var claim = await PageAsync("/claim");
         Assert.Contains("window.FORM_DEFINITION = {", claim);
         Assert.Contains("window.FORM_VARIABLES = {\"user\":{\"name\":\"Alice Martin\",\"plan\":\"premium\"}}", claim);

@@ -6,13 +6,11 @@ import { Model } from "survey-core";
 const token = "demo-token";
 
 // #region sjs:choices-from-web.client
-// Use choicesByUrl in the form definition to load lists from API endpoints
-//   "choicesByUrl": { "url": "/api/offices?region={region}", "valueName": "id", "titleName": "name" }
-//   "choicesByUrl": { "url": "/api/countries", "valueName": "code", "titleName": "name" }
+// Configure choicesByUrl in the JSON definition to load choices from API endpoints
 // SurveyJS replaces {region} with the selected region and reloads the office list when the region changes
 
-// Optional: add your auth header to every choices request
 import { settings } from "survey-core";
+// Add an authorization header when the choice endpoints require one
 settings.web.onBeforeRequestChoices = (_, options) => {
   options.request?.setRequestHeader("Authorization", `Bearer ${token}`);
 };

@@ -17,8 +17,7 @@ public static class EditTogether
     public static IEndpointRouteBuilder MapEditTogether(this IEndpointRouteBuilder app)
     {
         #region sjs:edit-together.server
-        // The same kind of relay as Fill Forms Together, keeping an append-only log instead of a value map:
-        // Creator records must be replayed in order
+        // Keep edits in order so that new participants can replay them
         app.Map("/ws/forms/{formId:regex(^[A-Za-z0-9_-]{{1,64}}$)}", async (string formId, string? name, HttpContext context,
             IAuthorizationService auth, EditRooms rooms, RequestStorage storage) =>
         {
@@ -27,33 +26,36 @@ public static class EditTogether
             if (!(await auth.AuthorizeAsync(context.User, "edit-forms")).Succeeded)
                 return Results.Json(new { error = "You don't have editor rights: only editors can change forms" }, statusCode: 403);
             var database = storage.DatabasePath;
-            var room = await rooms.OpenAsync(RoomKey.For(storage, formId), () => SavedDefinitionAsync(database, formId));   // seed = saved definition
+            var room = await rooms.OpenAsync(RoomKey.For(storage, formId), () => SavedDefinitionAsync(database, formId));
 
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             await using var me = new Participant(socket, DisplayName(name, context.User.Identity!.Name!));
             room.Join(me);
+            // Initialize the editor before sending presence updates
             me.Send(new { type = "init", clientId = me.Id, colorIndex = me.Slot, color = EditRoom.Palette[me.Slot], seed = room.Seed, log = room.Log() });
             if (room.Roster(me) is { Count: > 0 } peers) me.Send(new { type = "presence-sync", peers });
             try
             {
                 await foreach (var raw in me.ReceiveAsync(context.RequestAborted))
                 {
-                    var message = Parse(raw);                                 // records stay opaque: {} is relayed as {}
+                    // Preserve empty JSON objects when forwarding messages
+                    var message = Parse(raw);
                     switch (message?["type"] is JsonValue type && type.TryGetValue(out string? kind) ? kind : null)
                     {
-                        case "append" when message!["payload"] is not null:  // append, then fan out
+                        case "append" when message!["payload"] is not null:
                             room.Append(me, message["payload"]);
                             break;
                         case "presence" when message!["state"] is not null && raw.Length <= 4096:
                             me.State = message["state"];
                             room.Broadcast(me, new { type = "presence", peer = EditRoom.Peer(me) });
                             break;
-                    }                                                         // unknown types: ignore
+                    }
                 }
             }
             finally
             {
-                room.Leave(me);                                               // presence-leave; the log lives until the room empties
+                // Give participants a short window to reconnect before discarding the empty room
+                room.Leave(me);
             }
             return Results.Empty;
         });

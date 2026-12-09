@@ -21,9 +21,9 @@ function usePdfUrl(id, action, url) {
 }
 
 // #region sjs:server-pdf.client
-// Open a tab during the click and navigate only after the server returns a PDF
 async function generatePdf(id, action) {
   if (urls.has(id)) return usePdfUrl(id, action, urls.get(id));
+  // Open the tab during the click to avoid popup blocking while the PDF is generated
   const tab = action === "open" ? window.open("/examples/server-pdf/loading", "_blank") : null;
   try {
     const response = await fetch(`/api/claims/${id}/pdf`);

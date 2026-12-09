@@ -11,7 +11,7 @@ public static class ResumeProgress
     public static IEndpointRouteBuilder MapResumeProgress(this IEndpointRouteBuilder app)
     {
         #region sjs:resume-progress.server
-        // Return the current user's saved answers and UI state
+        // Return JSON null when the user has no saved progress for this form
         app.MapGet("/api/progress/{formId}", async (string formId, ClaimsPrincipal user, SurveyDb db) =>
         {
             if (user.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
@@ -19,24 +19,23 @@ public static class ResumeProgress
             var key = $"{userId}:{formId}";
             var json = await db.Progress.Where(p => p.Key == key).Select(p => p.Json).SingleOrDefaultAsync();
 
-            return Results.Text(json ?? "null", "application/json");   // the draft as stored, or null when there is none
+            return Results.Text(json ?? "null", "application/json");
         });
 
-        // Store progress under a key containing both the user ID and form ID
+        // Keep a separate draft for each user and form
         app.MapPut("/api/progress/{formId}", async (string formId, HttpRequest request, ClaimsPrincipal user, SurveyDb db) =>
         {
             if (user.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)
                 return Results.Json(new { error = "Sign in to save progress" }, statusCode: 401);
-            // Read the raw request body: binding to a class would drop unknown keys and re-format numbers in the stored JSON
+            // Decode the raw body so that empty JSON objects stay objects
             var progress = await StoredJson.ReadBodyAsync(request);
-            await StoredJson.UpsertAsync(db, StoredTable.Progress, $"{userId}:{formId}", progress);   // Preserve float values such as 1.0
+            await StoredJson.UpsertAsync(db, StoredTable.Progress, $"{userId}:{formId}", progress);
 
             return Results.NoContent();
         });
         #endregion
 
         #region sjs:resume-progress.delete
-        // Remove only the current user's draft
         app.MapDelete("/api/progress/{formId}", async (string formId, ClaimsPrincipal user, SurveyDb db) =>
         {
             if (user.FindFirstValue(ClaimTypes.NameIdentifier) is not { } userId)

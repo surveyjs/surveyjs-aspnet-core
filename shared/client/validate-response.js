@@ -25,13 +25,13 @@ function lock(locked) {
 }
 
 // #region sjs:validate-response.request
-// Inspect the submitted payload and the server's validation errors in Requests
 async function submit(data) {
   const payload = { formId: "claim", data };
   const response = await fetch("/api/responses", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   });
   const report = await response.json();
+  // Return validation findings so that the form can display them
   if (response.status === 400 && Array.isArray(report.errors) && report.errors.length) {
     return { rejected: true, errors: report.errors };
   }
@@ -43,7 +43,7 @@ async function submit(data) {
 // #endregion
 
 // #region sjs:validate-response.client
-// Confirm a save only after the backend accepts the answers and returns a response ID
+// Confirm the save after the backend returns a response ID
 survey.onComplete.add(async (sender, options) => {
   lock(true);
   sender.completedHtml = "<h3>Submitting your claim...</h3>";

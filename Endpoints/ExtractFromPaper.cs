@@ -30,19 +30,20 @@ public static class ExtractFromPaper
         #endregion
 
         #region sjs:extract-from-paper.server
-        // POST /api/work-orders/extract — send the uploaded scan to the SurveyJS service; return a draft response
         app.MapPost("/api/work-orders/extract", async (IFormFile? scan, SurveyDb db, SurveyJsService service, CancellationToken aborted) =>
         {
             if (scan is null) return Results.Json(new { error = "Upload the scan in a field named \"scan\"" }, statusCode: 400);
             if (scan.Length > 5 * 1024 * 1024) return Results.Json(new { error = "The scan must be a file of 5 MB or less" }, statusCode: 413);
             var bytes = await FileType.ReadAllBytesAsync(scan, aborted);
-            if (FileType.Detect(bytes) is null)                                       // its first bytes, not the client's content type
+            if (FileType.Detect(bytes) is null)
                 return Results.Json(new { error = "The file is not a PDF, PNG, JPEG, WebP or GIF document" }, statusCode: 400);
             var definition = await db.Forms.Where(f => f.Key == "work-order").Select(f => f.Json).SingleAsync();
-            var output = await service.PostAsync("/extract",                          // JSON with base64, not multipart
+            // Send the schema and the Base64-encoded scan in the service's JSON payload
+            var output = await service.PostAsync("/extract",
                 new { schema = JsonNode.Parse(definition), document = Convert.ToBase64String(bytes) }, TimeSpan.FromSeconds(120));
 
-            return output switch                                                      // nothing is saved: a person reviews the draft
+            // Return a draft for the user to review before saving
+            return output switch
             {
                 { Status: 200, Object: { } result } when result["data"] is JsonObject data =>
                     Results.Json(new { answers = data, confidence = result["confidence"] ?? new JsonArray(), uniqueId = result["uniqueId"] }),

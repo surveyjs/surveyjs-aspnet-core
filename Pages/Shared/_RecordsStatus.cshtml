@@ -1,0 +1,4 @@
+@* Demo only: Retry after a failed read, and what failed when the orders didn't load or a change didn't save.
+   shared/client/records-demo.js fills the message from survey.onDataSourceError and clears it after the next request that succeeds. *@
+<button id="retry-load" type="button" hidden class="h-9 cursor-pointer rounded-md border border-gray-300 bg-white px-3 font-semibold hover:bg-gray-100">Retry loading</button>
+<p data-show="records-status" role="status" aria-live="polite" class="m-0 basis-full text-sm text-red-700 empty:hidden"></p>

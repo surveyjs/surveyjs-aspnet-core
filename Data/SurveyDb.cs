@@ -18,6 +18,7 @@ public class SurveyDb(DbContextOptions<SurveyDb> options) : DbContext(options)
     public DbSet<ShippingRate> ShippingRates => Set<ShippingRate>();
     public DbSet<StoredClaim> Claims => Set<StoredClaim>();
     public DbSet<VariablePreset> VariablePresets => Set<VariablePreset>();
+    public DbSet<Order> Orders => Set<Order>();
     public DbSet<User> Users => Set<User>();
 
     /// <summary>

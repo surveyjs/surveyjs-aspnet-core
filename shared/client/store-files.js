@@ -6,22 +6,22 @@ import { Model } from "survey-core";
 const survey = new Model(page.definition);
 
 // #region sjs:store-files.client
-// Upload: your server stores the files and returns an id (or a URL) for each
 survey.onUploadFiles.add(async (_, options) => {
   const body = new FormData();
-  options.files.forEach(file => body.append("files[]", file));   // "files[]": PHP keeps only the last of several "files"
+  // Use "files[]" so that PHP receives the selected files as an array
+  options.files.forEach(file => body.append("files[]", file));
   const response = await fetch("/api/files", { method: "POST", body }).catch(() => null);
   const ids = response?.ok ? await response.json().catch(() => null) : null;
   if (!Array.isArray(ids) || ids.length !== options.files.length || ids.some(id => typeof id !== "string" || !id)) {
     return options.callback([], ["Couldn't upload files. Please try again."]);
   }
-  // The response stores these ids, not the file contents
+  // Pass the file IDs to SurveyJS for storage in the form response
   options.callback(options.files.map((file, i) => ({ file, content: ids[i] })));
 });
 // #endregion
 
 // #region sjs:store-files.preview
-// Preview: only when the stored value is not a public URL the browser can open
+// Return a data URL to SurveyJS for each preview fetched by file ID
 survey.onDownloadFile.add(async (_, options) => {
   try {
     const res = await fetch(`/api/files/${encodeURIComponent(options.content)}`);

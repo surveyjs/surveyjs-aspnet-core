@@ -68,6 +68,12 @@ public sealed class Seeder(string sharedRoot)
         }
         await db.SaveChangesAsync(cancellation);
 
+        // Work with Records: whenever the table is empty, so a database seeded before the orders existed gets them too
+        if (!await db.Orders.AnyAsync(cancellation))
+        {
+            await SeedOrdersAsync(db, cancellation);
+        }
+
         if (!await db.Responses.AnyAsync(cancellation))
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
@@ -106,6 +112,37 @@ public sealed class Seeder(string sharedRoot)
             }
         }
     }
+
+    /// <summary>
+    /// Replace every order with shared/seed/orders.json, ids included: the seed, and records-edit's Start over
+    /// (Demo/DemoOrders.cs). An id an added order had is still never used again: SQLite's AUTOINCREMENT remembers it.
+    /// </summary>
+    public async Task SeedOrdersAsync(SurveyDb db, CancellationToken cancellation = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        await db.Orders.ExecuteDeleteAsync(cancellation);
+        foreach (var order in SeedOrders())
+        {
+            db.Orders.Add(new Order
+            {
+                Id = (long)order!["id"]!,
+                Customer = (string?)order["customer"],
+                Country = (string?)order["country"],
+                Product = (string?)order["product"],
+                Quantity = (long?)order["quantity"],
+                Amount = (double?)order["amount"],
+                OrderedOn = (string?)order["ordered_on"],
+                Status = (string?)order["status"],
+                Priority = (bool)order["priority"]!,
+            });
+        }
+        await db.SaveChangesAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        db.ChangeTracker.Clear();
+    }
+
+    /// <summary>shared/seed/orders.json: the orders as seeded, and as records-edit's Data panel compares them.</summary>
+    public JsonArray SeedOrders() => Read("seed/orders.json").AsArray();
 
     /// <summary>A seeded response, dated daysAgo days back at a time of day that varies with it.</summary>
     private static StoredResponse Response(string formId, JsonNode data, int daysAgo, string? version = null)

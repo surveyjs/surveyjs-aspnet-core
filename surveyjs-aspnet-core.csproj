@@ -15,9 +15,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
     <!-- SurveyJS from NuGet as ES modules (static web assets under /_content/SurveyJS.*/), at shared/surveyjs-version.json -->
-    <PackageReference Include="SurveyJS" Version="3.2.7" />
-    <PackageReference Include="SurveyJS.Creator" Version="3.2.7" />
-    <PackageReference Include="SurveyJS.Analytics" Version="3.2.7" />
+    <PackageReference Include="SurveyJS" Version="3.3.1" />
+    <PackageReference Include="SurveyJS.Creator" Version="3.3.1" />
+    <PackageReference Include="SurveyJS.Analytics" Version="3.3.1" />
   </ItemGroup>
 
   <!-- The test and tool projects, the browser tests' node_modules and the app's data live below the root:

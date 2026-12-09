@@ -1,4 +1,4 @@
-# Checks that this repository still matches the integration docs (contract server-integration-v4): the build with
+# Checks that this repository still matches the integration docs (contract server-integration-v5): the build with
 # warnings as errors, the xUnit tests (every row of the SurveyJS service status mapping, with a stub), the manifest and
 # regions, the committed CSS, then the shared contract test twice: without the service, and with it plus the AI stub.
 # Between the two, the browser tests (shared/browser-tests, Playwright and Chromium) run the example pages, and the
